@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<title>uW1 results and calculations</title>
+<meta name="claude:search" content="Results companion for a university microwave lab on a VCO, crystal detector and 3-port circulator. Students type detector voltages for each experiment step; the page converts them to power with digitised calibration curves, works out dB ratios, plots interactive graphs with hover readouts, and downloads the results as Word or PDF. Clean white form-and-table layout.">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="../index.html">Microwave Labs</a>
+    <nav aria-label="Sections">
+      <a href="#exp1">Exp 1</a>
+      <a href="#exp2">Exp 2</a>
+      <a href="#exp3">Exp 3</a>
+      <a href="#exp4">Exp 4</a>
+      <a href="#results">Results</a>
+      <a href="#graphs">Calibration graphs</a>
+      <a href="#reference">Reference data</a>
+      <a href="#report">Download</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+<div class="cover">
+  <h1>uW1 results and calculations</h1>
+  <p class="subtitle">Microwave Transmission Measurements uW1: companion to the lab document</p>
+</div>
+
+<div class="note">
+  Follow the procedure in your <strong>lab document</strong>. Here you only type what you measure: the tuning voltage you set and the detector voltage you read.
+  Power, dBm and dB ratios are calculated for you from the calibration graphs. Each table names the lab document step it belongs to.
+  Your entries stay in this browser only. When you finish, <a href="#report">download your results</a> as Word or PDF.
+</div>
+
+<section id="exp1" class="block">
+<h2>Experiment 1: Measurement of Power Transmission</h2>
+<p class="ref">Lab document: Experiment 1, Measurements steps (i) to (iv). Set-up as in Figure 1.</p>
+<p class="hint">Set each frequency with the tuning voltage (pre-filled from Table 1; change it if you set a different value), then type the detector reading at port 2. The minus sign is optional.</p>
+<div data-exp="exp1"></div>
+<h3>Photos</h3>
+<div data-photos="exp1"></div>
+</section>
+
+<section id="exp2" class="block">
+<h2>Experiment 2: Measurement of Power Isolation</h2>
+<p class="ref">Lab document: Experiment 2, Measurements steps (i) and (ii). Set-up as in Figure 3.</p>
+<p class="hint">Type the detector reading at port 3. P₂ is taken from your Experiment 1 table.</p>
+<div data-exp="exp2"></div>
+<h3>Photos</h3>
+<div data-photos="exp2"></div>
+</section>
+
+<section id="exp3" class="block">
+<h2>Experiment 3: Measurement of Power Reflection</h2>
+<p class="ref">Lab document: Experiment 3, Measurements steps (i) and (ii). Set-up as in Figure 4.</p>
+<p class="hint">Type the detector reading at port 3 with the short circuit fitted. P₂ is taken from your Experiment 1 table.</p>
+<div data-exp="exp3"></div>
+<h3>Photos</h3>
+<div data-photos="exp3"></div>
+</section>
+
+<section id="exp4" class="block">
+<h2>Experiment 4: Measurement of Non-Reciprocity of Power Transmission</h2>
+<p class="ref">Lab document: Experiment 4, Measurements steps (i) and (ii). Set-up as in Figure 5.</p>
+<p class="hint">Type the detector reading at port 1. P₂ is taken from your Experiment 1 table.</p>
+<div data-exp="exp4"></div>
+<h3>Photos</h3>
+<div data-photos="exp4"></div>
+</section>
+
+<section id="results" class="block">
+<h2>Results across 2.5 to 3.5 GHz</h2>
+<p class="ref">For the lab document's Comments and Conclusions section. Hover over (or tap) a graph to read its values.</p>
+<div class="table-wrap"><table class="data" id="summary-table"></table></div>
+<div class="chart-grid">
+  <figure class="chart-card"><figcaption>Transmitted power P₂ against frequency</figcaption><div id="chart-p2"></div></figure>
+  <figure class="chart-card"><figcaption>Power ratios against frequency</figcaption><div id="chart-ratio"></div></figure>
+</div>
+<h3>Comments and conclusions</h3>
+<textarea id="conclusions-text" data-field="conclusions" placeholder="Optional: write your comments here and they will be included in your download."></textarea>
+<div data-photos="conclusions"></div>
+</section>
+
+<section id="graphs" class="block">
+<h2>Calibration graphs</h2>
+<p class="ref">Interactive versions of the lab document's Figures C to F and Table 1. Move the mouse over a graph to read power at any voltage. Your readings appear as orange dots.</p>
+<div class="seg" id="cal-tabs" role="group" aria-label="Choose a graph"></div>
+<div class="converter">
+  <label for="conv-in">Quick convert: detector voltage (mV)</label>
+  <input id="conv-in" inputmode="decimal" placeholder="e.g. -250">
+  <output id="conv-out">Type a detector voltage in mV.</output>
+</div>
+<div class="chart-card"><div id="cal-chart"></div></div>
+<p class="hint">Which graph the calculations use: up to 10 mV, Figure E; 10 to 100 mV, Figure F; 100 to 500 mV, Figure C; above 500 mV, Figure D.
+Values are read from the digitised curves, so expect small differences from reading the printed graph by eye.</p>
+</section>
+
+<section id="reference" class="block">
+<h2>Reference data</h2>
+<div class="ref-grid">
+  <div>
+    <h3>Table 1: tuning voltage for each frequency</h3>
+    <p class="hint">Highlighted rows are the five measurement frequencies.</p>
+    <div class="table-wrap"><table class="data ref" id="table1-body"></table></div>
+  </div>
+  <div>
+    <h3>dBm to mW</h3>
+    <div class="table-wrap"><table class="data ref" id="dbm-table"></table></div>
+  </div>
+  <div>
+    <h3>Calculations this page does</h3>
+    <dl class="calc-list">
+      <dt>Power from detector voltage</dt><dd>Read from the calibration curve for that voltage range. The sign of the reading is ignored.</dd>
+      <dt>Absolute power</dt><dd><span class="formula">P (dBm) = 10 log₁₀(P / 1 mW)</span></dd>
+      <dt>Power ratio</dt><dd><span class="formula">ratio (dB) = 10 log₁₀(P<sub>meas</sub> / P₂)</span><br>using linear powers in mW, with P₂ from Experiment 1.</dd>
+      <dt>Isolation (Exp 2)</dt><dd><span class="formula">10 log₁₀(P₃ / P₂)</span></dd>
+      <dt>Reflection (Exp 3)</dt><dd><span class="formula">10 log₁₀(P₃IR / P₂)</span></dd>
+      <dt>Non-reciprocity (Exp 4)</dt><dd><span class="formula">10 log₁₀(P₁ / P₂)</span></dd>
+    </dl>
+  </div>
+</div>
+</section>
+
+<section id="report" class="block">
+<h2>Download your results</h2>
+<p>The Word file is ready to paste into your report or to add your own name and details. It has one heading per experiment with its table and photos, the results graphs and your comments. It contains only your own results, not the lab document.</p>
+<div class="btn-row">
+  <button class="btn" id="dl-word" type="button">Download as Word (.docx)</button>
+  <button class="btn" id="dl-pdf" type="button">Download as PDF</button>
+  <button class="btn danger" id="clear-all" type="button">Clear all my data</button>
+</div>
+<p class="hint">Nothing is uploaded. Your entries are kept in this browser on this device until you clear them.</p>
+</section>
+</main>
+
+<footer>uW1 results companion · for use with the uW1 lab document</footer>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="../vendor/docx.iife.js"></script>
+<script src="../vendor/jspdf.umd.min.js"></script>
+<script src="../vendor/jspdf.plugin.autotable.min.js"></script>
+<script src="../js/storage.js"></script>
+<script src="../js/chart.js"></script>
+<script src="calibration.js"></script>
+<script src="uw1-config.js"></script>
+<script src="../js/lab.js"></script>
+<script src="../js/export.js"></script>
+</body>
+</html>
