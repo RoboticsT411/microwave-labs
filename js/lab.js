@@ -202,6 +202,35 @@
     };
   }
 
+  /* ---------- Formula calculators: type values in, see the result, copy it into the table ---------- */
+  function calculator(title, inputs, outLabel, fn, fmt) {
+    const ins = inputs.map(i => el("input", { inputmode: "decimal", placeholder: i.ph || "", "aria-label": i.aria }));
+    const out = el("output", { class: "calc-out", text: "–" });
+    const run = () => {
+      const vals = ins.map(i => num(i.value));
+      if (vals.some(v => !ok(v))) { out.textContent = "–"; return; }
+      const r = fn(...vals);
+      out.textContent = ok(r) ? fmt(r) : "not defined for these values";
+    };
+    ins.forEach(i => i.addEventListener("input", run));
+    const parts = [];
+    inputs.forEach((i, k) => parts.push(el("span", { class: "calc-lbl", html: i.label }), ins[k], i.unit ? el("span", { class: "calc-unit", text: i.unit }) : null));
+    return el("div", { class: "calc" }, el("span", { class: "calc-title", html: title }), ...parts,
+      el("span", { class: "calc-eq", html: outLabel }), out);
+  }
+  function calculators(exp) {
+    const db = v => v.toFixed(2) + " dB";
+    if (!exp.ratio) return [calculator("Calculator:", [{ label: "P₂ =", unit: "mW", ph: "e.g. 3.2", aria: "P2 in mW" }],
+      "→ P₂ (dBm) = 10 log₁₀(P₂ / 1 mW) =", p => p > 0 ? 10 * Math.log10(p) : NaN, v => v.toFixed(2) + " dBm")];
+    const s = exp.sym;
+    return [
+      calculator("Calculator:", [{ label: `${s} =`, unit: "mW", ph: "e.g. 0.01", aria: `${exp.symPlain} in mW` }, { label: "P₂ =", unit: "mW", ph: "e.g. 3.2", aria: "P2 in mW" }],
+        `→ ${s}/P₂ =`, (a, b) => b > 0 ? a / b : NaN, v => sig(v, 4)),
+      calculator("Calculator:", [{ label: `${s}/P₂ =`, ph: "e.g. 0.003", aria: "ratio" }],
+        `→ 10 log₁₀(${s}/P₂) =`, r => r > 0 ? 10 * Math.log10(r) : NaN, db)
+    ];
+  }
+
   /* ---------- Experiment tables ---------- */
   function renderExperiment(host, exp) {
     const cols = columns(exp);
@@ -258,8 +287,9 @@
     }
     const answersBtn = el("button", { class: "btn secondary small", type: "button", text: "Show expected values",
       onclick: () => { showAnswers = !showAnswers; answersBtn.textContent = showAnswers ? "Hide expected values" : "Show expected values"; paint(); } });
-    const formulas = el("div", { class: "formulas" }, el("strong", { text: "Formulas for the columns you calculate" }),
-      el("ul", {}, exp.formulas.map(f => el("li", { html: f }))));
+    const formulas = el("div", { class: "formulas" }, el("strong", { text: "Formulas for the columns you calculate. Type your values into the calculator, then copy the result into the table." }),
+      el("ul", {}, exp.formulas.map(f => el("li", { html: f }))),
+      el("div", { class: "calcs" }, calculators(exp)));
     const layout = el("div", { class: "exp-layout" });
     const left = el("div", { class: "exp-table" }, formulas,
       el("div", { class: "table-wrap" }, el("table", { class: "data" }, thead, tbody)),

@@ -234,3 +234,11 @@ table.data td.guide { font-size: .88rem; color: var(--muted); }
 .ans { font-size: .8rem; color: var(--muted); min-height: 0; }
 .ans:empty { display: none; }
 .exp-graph h3 { margin-top: 1.2rem; }
+.calcs { display: grid; gap: .45rem; margin-top: .6rem; }
+.calc { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: .45rem .7rem; }
+.calc input { width: 7.5rem; font: inherit; padding: .35rem .45rem; border: 1px solid var(--line); border-radius: 4px; text-align: center; }
+.calc input:focus { outline: 2px solid var(--accent); }
+.calc-title { font-weight: 600; color: var(--accent); }
+.calc-unit, .calc-lbl, .calc-eq { white-space: nowrap; }
+.calc-out { font-weight: 700; font-variant-numeric: tabular-nums; min-width: 6rem; }
+.calc-unit { margin-right: .7rem; }
