@@ -1,4 +1,5 @@
-/* uW1 results pages: what students enter, and where each value comes from in the lab document. */
+/* uW1 results pages: what students enter, the formulas shown above each table,
+   and where each value comes from in the lab document. */
 window.LAB = {
   id: "uw1",
   code: "uW1",
@@ -7,6 +8,7 @@ window.LAB = {
   experiments: [
     {
       id: "exp1",
+      formulas: ["<b>P₂ (mW)</b>: read off the calibration graph below at your detector voltage (Figure C up to 500 mV, Figure D above).", "<b>P₂ (dBm)</b> = 10 log₁₀( P₂ / 1 mW )"],
       title: "Experiment 1: Measurement of Power Transmission",
       ref: "Lab document: Experiment 1, Measurements steps (i) to (iv). Set-up as in Figure 1.",
       port: "2", sym: "P₂", symPlain: "P2",
@@ -16,6 +18,7 @@ window.LAB = {
     },
     {
       id: "exp2",
+      formulas: ["<b>P₃ (mW)</b>: read off the calibration graph below at your detector voltage.", "<b>P₃/P₂</b> = P₃ (mW) ÷ P₂ (mW), with P₂ from your Experiment 1 table", "<b>Isolation (dB)</b> = 10 log₁₀( P₃ / P₂ )"],
       title: "Experiment 2: Measurement of Power Isolation",
       ref: "Lab document: Experiment 2, Measurements steps (i) and (ii). Set-up as in Figure 3.",
       port: "3", sym: "P₃", symPlain: "P3", ratio: true, kind: "Isolation",
@@ -25,6 +28,7 @@ window.LAB = {
     },
     {
       id: "exp3",
+      formulas: ["<b>P₃IR (mW)</b>: read off the calibration graph below at your detector voltage.", "<b>P₃IR/P₂</b> = P₃IR (mW) ÷ P₂ (mW), with P₂ from your Experiment 1 table", "<b>Reflection (dB)</b> = 10 log₁₀( P₃IR / P₂ )"],
       title: "Experiment 3: Measurement of Power Reflection",
       ref: "Lab document: Experiment 3, Measurements steps (i) and (ii). Set-up as in Figure 4.",
       port: "3", sym: "P₃IR", symPlain: "P3IR", ratio: true, kind: "Reflection",
@@ -34,6 +38,7 @@ window.LAB = {
     },
     {
       id: "exp4",
+      formulas: ["<b>P₁ (mW)</b>: read off the calibration graph below at your detector voltage.", "<b>P₁/P₂</b> = P₁ (mW) ÷ P₂ (mW), with P₂ from your Experiment 1 table", "<b>Non-reciprocity (dB)</b> = 10 log₁₀( P₁ / P₂ )"],
       title: "Experiment 4: Measurement of Non-Reciprocity of Power Transmission",
       ref: "Lab document: Experiment 4, Measurements steps (i) and (ii). Set-up as in Figure 5.",
       port: "1", sym: "P₁", symPlain: "P1", ratio: true, kind: "Non-reciprocity",

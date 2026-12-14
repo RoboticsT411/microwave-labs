@@ -2,7 +2,7 @@
    The same drawing code makes the PNG used in the Word and PDF downloads. */
 (function () {
   const COLORS = ["#257de0", "#f47230", "#00b894"];
-  const INK = "#1b1f24", MUTED = "#5b6470", GRID = "#e3e7ec", AXIS = "#9aa3ad";
+  const INK = "#1b1f24", MUTED = "#5b6470", GRID = "#d9dee5", AXIS = "#9aa3ad";
 
   function niceTicks(min, max, n) {
     const span = max - min || 1;
@@ -53,6 +53,11 @@
     const xd = dec(xt), yd = dec(yt);
     let s = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif" font-size="12">`;
     s += `<rect width="${W}" height="${H}" fill="#ffffff"/>`;
+    if (cfg.minor) {
+      const minor = (t, n) => { const st = (t[1] - t[0]) / n, out = []; for (let v = t[0] - (t[1] - t[0]); v <= t[t.length - 1] + (t[1] - t[0]); v += st) out.push(v); return out; };
+      if (xt.length > 1) minor(xt, 5).forEach(v => { if (v > d.x[0] && v < d.x[1]) s += `<line x1="${sx(v)}" x2="${sx(v)}" y1="${m.t}" y2="${m.t + ph}" stroke="#edf0f4"/>`; });
+      if (yt.length > 1) minor(yt, 5).forEach(v => { if (v > d.y[0] && v < d.y[1]) s += `<line x1="${m.l}" x2="${m.l + pw}" y1="${sy(v)}" y2="${sy(v)}" stroke="#edf0f4"/>`; });
+    }
     yt.forEach(v => { s += `<line x1="${m.l}" x2="${m.l + pw}" y1="${sy(v)}" y2="${sy(v)}" stroke="${GRID}"/>`
       + `<text x="${m.l - 8}" y="${sy(v) + 4}" text-anchor="end" fill="${MUTED}">${v.toFixed(yd)}</text>`; });
     xt.forEach(v => { s += `<line x1="${sx(v)}" x2="${sx(v)}" y1="${m.t}" y2="${m.t + ph}" stroke="${GRID}"/>`
@@ -61,6 +66,12 @@
     s += `<line x1="${m.l}" x2="${m.l}" y1="${m.t}" y2="${m.t + ph}" stroke="${AXIS}"/>`;
     s += `<text x="${m.l + pw / 2}" y="${H - 8}" text-anchor="middle" fill="${INK}">${esc(cfg.xLabel)}</text>`;
     s += `<text transform="translate(16 ${m.t + ph / 2}) rotate(-90)" text-anchor="middle" fill="${INK}">${esc(cfg.yLabel)}</text>`;
+    (cfg.vlines || []).slice().sort((a, b) => a.x - b.x).forEach((v, i) => {
+      if (v.x < d.x[0] || v.x > d.x[1]) return;
+      const right = sx(v.x) > m.l + pw - 70;
+      s += `<line x1="${sx(v.x)}" x2="${sx(v.x)}" y1="${m.t}" y2="${m.t + ph}" stroke="${COLORS[1]}" stroke-width="1.5" stroke-dasharray="5 4"/>`
+        + `<text x="${sx(v.x) + (right ? -4 : 4)}" y="${m.t + 12 + (i % 5) * 14}" text-anchor="${right ? "end" : "start"}" fill="${INK}" font-size="11">${esc(v.label)}</text>`;
+    });
     if (cfg.zeroLine && d.y[0] < 0 && d.y[1] > 0) s += `<line x1="${m.l}" x2="${m.l + pw}" y1="${sy(0)}" y2="${sy(0)}" stroke="${AXIS}"/>`;
     if (cfg.svgLegend && cfg.series.length > 1) {
       let lx = m.l;

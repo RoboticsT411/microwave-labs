@@ -213,3 +213,24 @@ table.data tr.hl td { background: var(--accent-soft); font-weight: 600; }
 .calc-list dt { font-weight: 600; margin-top: .7rem; }
 .calc-list dd { margin: .2rem 0 0; }
 .cover { padding-top: 1rem; }
+
+/* ---- Student calculation + checks ---- */
+main { max-width: 1240px; }
+.topbar-inner { max-width: 1240px; }
+.formulas { background: var(--accent-soft); border-radius: var(--radius); padding: .6rem 1rem; margin: .6rem 0; }
+.formulas ul { margin: .3rem 0 0; padding-left: 1.2rem; }
+.formulas li { margin: .2rem 0; font-family: "Cambria Math", "STIX Two Math", Georgia, serif; font-size: 1.02rem; }
+.formulas li b { font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; font-size: .95rem; }
+table.data th.th-calc-in { background: #e6f0fb; }
+table.data td.calc-in { background: #f4f8fd; }
+table.data td.calc-in.good { background: var(--ok-soft); }
+table.data td.calc-in.off { background: var(--bad-soft); }
+table.data td.guide { font-size: .88rem; color: var(--muted); }
+.cell { display: flex; align-items: center; gap: .25rem; }
+.cell input { flex: 1; }
+.mark { width: 1.1rem; font-weight: 700; text-align: center; flex: none; }
+.mark.good { color: var(--ok); }
+.mark.off { color: var(--bad); }
+.ans { font-size: .8rem; color: var(--muted); min-height: 0; }
+.ans:empty { display: none; }
+.exp-graph h3 { margin-top: 1.2rem; }

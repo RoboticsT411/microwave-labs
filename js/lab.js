@@ -1,7 +1,9 @@
-/* Results companion: measurement entry, automatic calculations, interactive graphs, photos. */
+/* Results companion: students type their readings AND their own calculated values;
+   the page checks each calculated value and shows the calibration graph beside each table. */
 (function () {
   const LAB = window.LAB, CAL = window.CAL;
-  const state = Store.loadState(LAB.id);
+  let state = {};
+  try { state = Store.loadState(LAB.id); } catch (e) { state = {}; }
   state.fields = state.fields || {};
   state.tables = state.tables || {};
   let saveTimer = null;
@@ -17,6 +19,7 @@
     for (const [k, v] of Object.entries(attrs || {})) {
       if (k === "class") e.className = v;
       else if (k === "text") e.textContent = v;
+      else if (k === "html") e.innerHTML = v;
       else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
       else e.setAttribute(k, v);
     }
@@ -30,7 +33,7 @@
   }
   window.toast = toast;
 
-  /* ---------- Calculations ---------- */
+  /* ---------- Numbers ---------- */
   const fkey = f => f.toFixed(2);
   const fLabel = f => (f === 3 ? "3.0" : String(f));
   const tuningFor = f => { const r = CAL.table1.find(r => Math.abs(r[0] - f) < 1e-6); return r ? r[1].toFixed(2) : ""; };
@@ -39,28 +42,34 @@
     const v = Number(String(s).trim().replace(",", ".").replace(/[−–]/g, "-"));
     return Number.isFinite(v) ? v : NaN;
   };
-  const sig = (v, n = 3) => (v == null || !Number.isFinite(v)) ? "" : (v === 0 ? "0" : String(Number(v.toPrecision(n))));
-  const fix2 = v => (v == null || !Number.isFinite(v)) ? "" : v.toFixed(2);
+  const ok = v => v != null && Number.isFinite(v);
+  const sig = (v, n = 3) => !ok(v) ? "" : (v === 0 ? "0" : String(Number(v.toPrecision(n))));
+  const fix2 = v => !ok(v) ? "" : v.toFixed(2);
 
-  // Detector voltage (mV, either sign) -> power in mW, using the most detailed calibration graph that covers it.
-  function powerFromMv(mv) {
-    if (mv == null || Number.isNaN(mv)) return { mw: null, fig: "", note: "" };
+  // Which graph a detector voltage belongs on, and the power the digitised curve gives (mW).
+  function graphFor(mv) {
+    if (!ok(mv)) return { fig: "", note: "" };
     const a = Math.abs(mv);
-    const pick = (name, pts, scale) => {
-      const y = Chart.interp(pts, a);
-      return { mw: y == null ? null : y * scale, fig: "Figure " + name, note: "" };
-    };
-    if (a === 0) return { mw: null, fig: "", note: "No signal (0 mV)" };
-    if (a < CAL.E[0][0]) return { mw: null, fig: "", note: a < 1
+    if (a === 0) return { fig: "", note: "No signal (0 mV)" };
+    if (a < CAL.E[0][0]) return { fig: "", note: a < 1
       ? `Below 0.4 mV, the lowest point on the graphs. If your meter shows ${a} V, type ${+(a * 1000).toFixed(3)}`
       : "Below 0.4 mV, the lowest point on the graphs" };
-    if (a <= 10) return pick("E", CAL.E, 1e-3);
-    if (a <= 100) return pick("F", CAL.F, 1e-3);
-    if (a <= 500) return pick("C", CAL.C, 1);
-    if (a <= CAL.D[CAL.D.length - 1][0]) return pick("D", CAL.D, 1);
-    return { mw: null, fig: "", note: `Above the graphs (highest is ${CAL.D[CAL.D.length - 1][0]} mV)` };
+    if (a <= 10) return { fig: "E", mw: Chart.interp(CAL.E, a) / 1000 };
+    if (a <= 100) return { fig: "F", mw: Chart.interp(CAL.F, a) / 1000 };
+    if (a <= 500) return { fig: "C", mw: Chart.interp(CAL.C, a) };
+    if (a <= CAL.D[CAL.D.length - 1][0]) return { fig: "D", mw: Chart.interp(CAL.D, a) };
+    return { fig: "", note: `Above the graphs (highest is ${CAL.D[CAL.D.length - 1][0]} mV)` };
   }
-  window.powerFromMv = powerFromMv;
+
+  /* Checks. "good" within tolerance, "off" outside, null when there is nothing to check yet.
+     Power read from a graph: within 10% (graph-reading accuracy).
+     Values calculated from the student's own powers: within 1% or 0.05 dB. */
+  function check(typed, expect, kind) {
+    if (!ok(typed) || !ok(expect)) return null;
+    if (kind === "db") return Math.abs(typed - expect) <= 0.05 ? "good" : "off";
+    const tol = kind === "graph" ? 0.10 : 0.01;
+    return Math.abs(typed - expect) <= tol * Math.abs(expect) + 1e-12 ? "good" : "off";
+  }
 
   function rowData(expId, f) {
     state.tables[expId] = state.tables[expId] || {};
@@ -73,50 +82,70 @@
     const ref = exp.ratio ? compute(LAB.experiments[0]) : null;
     return LAB.frequencies.map((f, i) => {
       const r = rowData(exp.id, f);
-      const vd = num(r.vd);
-      const conv = powerFromMv(vd);
-      const p = conv.mw;
-      const p2 = ref ? ref[i].p : null;
-      const ratio = exp.ratio && p != null && p2 != null && p2 > 0 ? p / p2 : null;
-      const db = ratio != null && ratio > 0 ? 10 * Math.log10(ratio) : null;
-      const dbm = !exp.ratio && p != null && p > 0 ? 10 * Math.log10(p) : null;
-      return { f, step: exp.steps[f] || exp.steps.other, vt: r.vt || "", vd: r.vd || "", vdNum: vd,
-        fig: conv.fig, note: conv.note, p, p2, ratio, db, dbm };
+      const vd = num(r.vd), p = num(r.p);
+      const g = graphFor(vd);
+      const out = { f, step: exp.steps[f] || exp.steps.other, r, vd, g, p,
+        pExp: g.mw, pCheck: check(p, g.mw, "graph") };
+      if (!exp.ratio) {
+        out.dbm = num(r.dbm);
+        out.dbmExp = ok(p) && p > 0 ? 10 * Math.log10(p) : null;
+        out.dbmCheck = check(out.dbm, out.dbmExp, "db");
+      } else {
+        out.p2 = ref[i].p;
+        out.ratio = num(r.ratio);
+        out.ratioExp = ok(p) && ok(out.p2) && out.p2 > 0 ? p / out.p2 : null;
+        out.ratioCheck = check(out.ratio, out.ratioExp, "rel");
+        out.db = num(r.db);
+        out.dbExp = ok(out.ratioExp) && out.ratioExp > 0 ? 10 * Math.log10(out.ratioExp) : null;
+        out.dbCheck = check(out.db, out.dbExp, "db");
+      }
+      return out;
     });
   }
   window.computeExp = compute;
 
-  // Table headings and strings, shared by the page and the downloads.
+  /* ---------- Column layout per experiment ---------- */
+  function columns(exp) {
+    const cols = [
+      { h: "Lab step", plain: "Lab step", show: r => r.step },
+      { h: "f (GHz)", plain: "f (GHz)", show: r => fLabel(r.f) },
+      { h: "VCO tuning voltage (V)", plain: "VCO tuning voltage (V)", input: "vt", ph: r => tuningFor(r.f) },
+      { h: exp.detHead, plain: exp.detHead, input: "vd", ph: () => "reading" },
+      { h: "Graph to use", plain: "Graph used", show: r => r.g.fig ? "Figure " + r.g.fig : r.g.note, guide: true },
+      { h: exp.powHead, plain: exp.powPlain, input: "p", ph: () => "read graph", check: "pCheck", exp: "pExp", expFmt: v => "≈ " + sig(v) }
+    ];
+    if (!exp.ratio) cols.push({ h: "P₂ (dBm)", plain: "P2 (dBm)", input: "dbm", ph: () => "calculate", check: "dbmCheck", exp: "dbmExp", expFmt: fix2 });
+    else cols.push(
+      { h: "P₂ from Exp 1 (mW)", plain: "P2 from Exp 1 (mW)", show: r => sig(r.p2), carried: true },
+      { h: `${exp.sym}/P₂`, plain: `${exp.symPlain}/P2`, input: "ratio", ph: () => "calculate", check: "ratioCheck", exp: "ratioExp", expFmt: v => sig(v) },
+      { h: `10 log₁₀(${exp.sym}/P₂) (dB)`, plain: `10log10(${exp.symPlain}/P2) (dB)`, input: "db", ph: () => "calculate", check: "dbCheck", exp: "dbExp", expFmt: fix2 });
+    return cols;
+  }
+
+  // Table of the student's own values, for the downloads.
   function tableFor(exp) {
-    const rows = compute(exp);
-    const head = ["Lab step", "f (GHz)", "VCO tuning voltage (V)", exp.detHead, "Calibration graph used", exp.powHead];
-    const plain = ["Lab step", "f (GHz)", "VCO tuning voltage (V)", exp.detHead, "Calibration graph used", exp.powPlain];
-    if (!exp.ratio) { head.push("P₂ (dBm)"); plain.push("P2 (dBm)"); }
-    else {
-      head.push("P₂ from Exp 1 (mW)", `${exp.sym}/P₂`, `10 log₁₀(${exp.sym}/P₂) (dB), step (ii)`);
-      plain.push("P2 from Exp 1 (mW)", `${exp.symPlain}/P2`, `10log10(${exp.symPlain}/P2) (dB)`);
-    }
-    const body = rows.map(r => {
-      const base = [r.step, fLabel(r.f), r.vt, r.vd, r.fig || r.note, sig(r.p)];
-      return exp.ratio ? base.concat(sig(r.p2), sig(r.ratio), fix2(r.db)) : base.concat(fix2(r.dbm));
-    });
-    return { head, plain, body, rows };
+    const cols = columns(exp), rows = compute(exp);
+    return {
+      head: cols.map(c => c.h), plain: cols.map(c => c.plain),
+      body: rows.map(r => cols.map(c => c.input ? (r.r[c.input] || "") : c.show(r)))
+    };
   }
   window.tableFor = tableFor;
 
   function summary() {
     const e = LAB.experiments.map(compute);
+    const v = x => ok(x) ? String(x) : "";
     return {
       head: ["f (GHz)", "P₂ (mW)", "P₂ (dBm)", "Isolation, 10 log₁₀(P₃/P₂) (dB)", "Reflection, 10 log₁₀(P₃IR/P₂) (dB)", "Non-reciprocity, 10 log₁₀(P₁/P₂) (dB)"],
       plain: ["f (GHz)", "P2 (mW)", "P2 (dBm)", "Isolation (dB)", "Reflection (dB)", "Non-reciprocity (dB)"],
-      body: LAB.frequencies.map((f, i) => [fLabel(f), sig(e[0][i].p), fix2(e[0][i].dbm), fix2(e[1][i].db), fix2(e[2][i].db), fix2(e[3][i].db)])
+      body: LAB.frequencies.map((f, i) => [fLabel(f), v(e[0][i].p), v(e[0][i].dbm), v(e[1][i].db), v(e[2][i].db), v(e[3][i].db)])
     };
   }
   window.summaryTable = summary;
 
-  /* ---------- Chart configs (also used by the downloads) ---------- */
+  /* ---------- Results chart configs (also used by the downloads) ---------- */
   function p2Chart() {
-    const rows = compute(LAB.experiments[0]).filter(r => r.p != null);
+    const rows = compute(LAB.experiments[0]).filter(r => ok(r.p));
     return { title: "Transmitted power P2 against frequency", xLabel: "Frequency (GHz)", xName: "f", yLabel: "P₂ (mW)",
       x: [2.4, 3.6], xTicks: [2.5, 2.75, 3.0, 3.25, 3.5], yZero: true, snap: true, fmtX: v => v + " GHz", fmtY: v => sig(v) + " mW",
       series: [{ name: "P₂", points: rows.map(r => [r.f, r.p]), markers: true }] };
@@ -127,45 +156,120 @@
       x: [2.4, 3.6], xTicks: [2.5, 2.75, 3.0, 3.25, 3.5], snap: true, zeroLine: true, legend: true, yZero: true,
       fmtX: v => v + " GHz", fmtY: v => v.toFixed(2) + " dB",
       series: LAB.experiments.slice(1).map((exp, i) => ({ name: names[i], markers: true,
-        points: compute(exp).filter(r => r.db != null).map(r => [r.f, r.db]) })) };
+        points: compute(exp).filter(r => ok(r.db)).map(r => [r.f, r.db]) })) };
   }
   window.resultCharts = () => [p2Chart(), ratioChart()];
 
+  /* ---------- Calibration graph beside each table ---------- */
+  const GRAPHS = {
+    C: { label: "Figure C (0–500 mV)", pts: CAL.C, x: [0, 500], unit: "mW", y: [0, 4.5] },
+    D: { label: "Figure D (0.5–1.0 V)", pts: CAL.D, x: [500, 1000], unit: "mW", y: [4, 16] },
+    E: { label: "Figure E (0–10 mV)", pts: CAL.E, x: [0, 10], unit: "µW", y: [0, 18] },
+    F: { label: "Figure F (0–100 mV)", pts: CAL.F, x: [0, 100], unit: "µW", y: [0, 300] },
+    T1: { label: "Table 1 (VCO)", vco: true }
+  };
+  function mountGraph(host, exp) {
+    const keys = Object.keys(GRAPHS);
+    let current = exp.id === "exp1" || exp.id === "exp3" ? "C" : "F", userPicked = false;
+    const tabs = el("div", { class: "seg", role: "group", "aria-label": "Choose a graph" });
+    const box = el("div");
+    host.append(el("h3", { text: "Calibration graph" }),
+      el("p", { class: "hint", text: "Move the mouse over the curve to read the power at your detector voltage. Dashed lines mark the voltages you typed in the table." }),
+      tabs, el("div", { class: "chart-card" }, box));
+    function cfg() {
+      const g = GRAPHS[current];
+      if (g.vco) return { xLabel: "Tuning voltage (V)", xName: "Tuning voltage", yLabel: "Output frequency (GHz)", x: [0, 30], y: [2.4, 3.7],
+        fmtX: v => v.toFixed(2) + " V", fmtY: v => v.toFixed(3) + " GHz", minor: true, height: 420,
+        series: [{ name: "VCO, Table 1", points: CAL.table1.map(([f, v]) => [v, f]), continuous: true }] };
+      const marks = compute(exp).filter(r => r.g.fig === current).map(r => ({ x: Math.abs(r.vd), label: fLabel(r.f) + " GHz" }));
+      return { xLabel: "Detector output voltage, magnitude (mV)", xName: "Detector voltage", yLabel: `Power input (${g.unit})`, x: g.x, y: g.y,
+        fmtX: v => v.toFixed(g.x[1] <= 10 ? 2 : 1) + " mV", fmtY: v => sig(v, 3) + " " + g.unit, vlines: marks, minor: true, height: 420,
+        series: [{ name: "Calibration curve", points: g.pts, continuous: true }] };
+    }
+    const chart = Chart.mount(box, cfg());
+    const paintTabs = () => [...tabs.children].forEach((b, i) => b.setAttribute("aria-pressed", String(keys[i] === current)));
+    keys.forEach(k => tabs.append(el("button", { type: "button", text: GRAPHS[k].label,
+      onclick: () => { current = k; userPicked = true; paintTabs(); chart.update(cfg()); } })));
+    paintTabs();
+    return {
+      // Follow the graph for the reading the student just typed.
+      follow(mv) {
+        const g = graphFor(num(mv));
+        if (g.fig && g.fig !== current) { current = g.fig; paintTabs(); }
+        chart.update(cfg());
+      },
+      refresh() { chart.update(cfg()); }
+    };
+  }
+
   /* ---------- Experiment tables ---------- */
   function renderExperiment(host, exp) {
-    const thead = el("thead"), tbody = el("tbody");
-    const cols = exp.ratio ? 9 : 7;
+    const cols = columns(exp);
+    const thead = el("thead", {}, el("tr", {}, cols.map(c => el("th", { scope: "col",
+      class: c.input ? (c.check ? "th-calc-in" : "th-in") : "", text: c.h }))));
+    const tbody = el("tbody");
+    let showAnswers = false, graph = null;
+    const cells = [];
     LAB.frequencies.forEach(f => {
       const r = rowData(exp.id, f);
-      const tr = el("tr");
-      for (let j = 0; j < cols; j++) {
-        if (j === 2 || j === 3) {
-          const key = j === 2 ? "vt" : "vd";
-          const inp = el("input", { inputmode: "decimal", "aria-label": `${j === 2 ? "VCO tuning voltage (V)" : exp.detHead} at ${fLabel(f)} GHz`,
-            placeholder: j === 2 ? tuningFor(f) : "type reading" });
-          inp.value = r[key] || "";
+      const tr = el("tr"), rowCells = [];
+      cols.forEach(c => {
+        if (c.input) {
+          const inp = el("input", { inputmode: "decimal", "aria-label": `${c.plain} at ${fLabel(f)} GHz`, placeholder: c.ph({ f }) });
+          inp.value = r[c.input] || "";
+          const mark = c.check ? el("span", { class: "mark", "aria-live": "polite" }) : null;
+          const ans = el("div", { class: "ans" });
           inp.addEventListener("input", () => {
-            r[key] = inp.value.trim();
+            r[c.input] = inp.value.trim();
             inp.classList.toggle("invalid", Number.isNaN(num(inp.value)));
             save(); changed();
+            if (c.input === "vd" && graph) graph.follow(inp.value);
           });
-          tr.append(el("td", { class: "in" }, inp));
-        } else tr.append(el("td", { class: j < 2 ? "" : "calc" }));
-      }
+          const td = el("td", { class: c.check ? "in calc-in" : "in" }, el("div", { class: "cell" }, inp, mark), ans);
+          rowCells.push({ c, td, mark, ans });
+          tr.append(td);
+        } else {
+          const td = el("td", { class: c.guide ? "guide" : (c.carried ? "calc" : "") });
+          rowCells.push({ c, td });
+          tr.append(td);
+        }
+      });
+      cells.push(rowCells);
       tbody.append(tr);
     });
     function paint() {
-      const t = tableFor(exp);
-      thead.innerHTML = "";
-      thead.append(el("tr", {}, t.head.map((h, j) => el("th", { scope: "col", class: j === 2 || j === 3 ? "th-in" : "", text: h }))));
-      t.body.forEach((cells, i) => {
-        const tr = tbody.children[i];
-        cells.forEach((v, j) => { if (j !== 2 && j !== 3) tr.children[j].textContent = v; });
-        tr.children[4].classList.toggle("warn-cell", !!t.rows[i].note);
-      });
+      const rows = compute(exp);
+      rows.forEach((r, i) => cells[i].forEach(({ c, td, mark, ans }) => {
+        if (!c.input) {
+          td.textContent = c.show(r);
+          if (c.guide) td.classList.toggle("warn-cell", !!r.g.note);
+          return;
+        }
+        if (!c.check) return;
+        const st = r[c.check];
+        mark.textContent = st === "good" ? "✓" : st === "off" ? "✗" : "";
+        mark.className = "mark " + (st || "");
+        mark.title = st === "good" ? "Correct" : st === "off"
+          ? (c.input === "p" ? "Check your graph reading" : "Check your calculation") : "";
+        td.classList.toggle("good", st === "good");
+        td.classList.toggle("off", st === "off");
+        ans.textContent = showAnswers && ok(r[c.exp]) ? c.expFmt(r[c.exp]) : "";
+      }));
     }
-    host.append(el("div", { class: "table-wrap" }, el("table", { class: "data" }, thead, tbody)));
-    listeners.push(paint);
+    const answersBtn = el("button", { class: "btn secondary small", type: "button", text: "Show expected values",
+      onclick: () => { showAnswers = !showAnswers; answersBtn.textContent = showAnswers ? "Hide expected values" : "Show expected values"; paint(); } });
+    const formulas = el("div", { class: "formulas" }, el("strong", { text: "Formulas for the columns you calculate" }),
+      el("ul", {}, exp.formulas.map(f => el("li", { html: f }))));
+    const layout = el("div", { class: "exp-layout" });
+    const left = el("div", { class: "exp-table" }, formulas,
+      el("div", { class: "table-wrap" }, el("table", { class: "data" }, thead, tbody)),
+      el("div", { class: "btn-row" }, answersBtn,
+        el("span", { class: "hint", html: "<span class='mark good'>✓</span> correct &nbsp; <span class='mark off'>✗</span> check again. Graph readings are accepted within 10%." })));
+    const right = el("div", { class: "exp-graph" });
+    layout.append(left, right);
+    host.append(layout);
+    graph = mountGraph(right, exp);
+    listeners.push(paint, () => graph.refresh());
     paint();
   }
   document.querySelectorAll("[data-exp]").forEach(host => {
@@ -188,54 +292,6 @@
   if (c1 && c2) {
     const a = Chart.mount(c1, p2Chart()), b = Chart.mount(c2, ratioChart());
     listeners.push(() => { a.update(p2Chart()); b.update(ratioChart()); });
-  }
-
-  /* ---------- Calibration graph explorer ---------- */
-  const GRAPHS = {
-    C: { label: "Figure C (0–500 mV)", pts: CAL.C, x: [0, 500], unit: "mW", scale: 1, y: [0, 4.5] },
-    D: { label: "Figure D (0.5–1.0 V)", pts: CAL.D, x: [500, 1000], unit: "mW", scale: 1, y: [4, 16] },
-    E: { label: "Figure E (0–10 mV)", pts: CAL.E, x: [0, 10], unit: "µW", scale: 1000, y: [0, 18] },
-    F: { label: "Figure F (0–100 mV)", pts: CAL.F, x: [0, 100], unit: "µW", scale: 1000, y: [0, 300] },
-    T1: { label: "Table 1 (VCO)", vco: true }
-  };
-  let current = "C", probe = null;
-  const calHost = document.getElementById("cal-chart");
-  function calCfg() {
-    const g = GRAPHS[current];
-    if (g.vco) return { xLabel: "Tuning voltage (V)", xName: "Tuning voltage", yLabel: "Output frequency (GHz)", x: [0, 30], y: [2.4, 3.7],
-      fmtX: v => v.toFixed(2) + " V", fmtY: v => v.toFixed(3) + " GHz",
-      series: [{ name: "VCO, Table 1", points: CAL.table1.map(([f, v]) => [v, f]), markers: false, continuous: true }] };
-    const readings = [];
-    LAB.experiments.forEach(exp => compute(exp).forEach(r => {
-      if (r.vdNum == null || Number.isNaN(r.vdNum) || r.p == null) return;
-      const a = Math.abs(r.vdNum);
-      if (a >= g.x[0] && a <= g.x[1] && r.fig === "Figure " + current) readings.push([a, r.p * g.scale]);
-    }));
-    if (probe != null && probe >= g.x[0] && probe <= g.x[1]) { const y = Chart.interp(g.pts, probe); if (y != null) readings.push([probe, y]); }
-    readings.sort((a, b) => a[0] - b[0]);
-    const series = [{ name: "Calibration curve", points: g.pts, continuous: true }];
-    if (readings.length) series.push({ name: "Your readings", points: readings, markers: true, line: false, color: Chart.COLORS[1] });
-    return { xLabel: "Detector output voltage, magnitude (mV)", xName: "Detector voltage", yLabel: `Power input (${g.unit})`, x: g.x, y: g.y,
-      fmtX: v => v.toFixed(g.x[1] <= 10 ? 2 : 1) + " mV", fmtY: v => sig(v, 4) + " " + g.unit, series };
-  }
-  if (calHost) {
-    const chart = Chart.mount(calHost, calCfg());
-    const tabs = document.getElementById("cal-tabs");
-    const keys = Object.keys(GRAPHS);
-    const select = k => { current = k; [...tabs.children].forEach((b, i) => b.setAttribute("aria-pressed", String(keys[i] === k))); chart.update(calCfg()); };
-    keys.forEach(k => tabs.append(el("button", { type: "button", "aria-pressed": String(k === current), text: GRAPHS[k].label, onclick: () => select(k) })));
-    listeners.push(() => chart.update(calCfg()));
-    const inp = document.getElementById("conv-in"), out = document.getElementById("conv-out");
-    inp.addEventListener("input", () => {
-      const v = num(inp.value);
-      probe = null;
-      if (v == null || Number.isNaN(v)) { out.textContent = "Type a detector voltage in mV."; chart.update(calCfg()); return; }
-      const c = powerFromMv(v);
-      if (c.mw == null) { out.textContent = c.note + "."; chart.update(calCfg()); return; }
-      out.textContent = `${sig(c.mw, 4)} mW = ${sig(c.mw * 1000, 4)} µW = ${(10 * Math.log10(c.mw)).toFixed(2)} dBm (from ${c.fig})`;
-      probe = Math.abs(v);
-      select(c.fig.slice(-1));
-    });
   }
 
   /* ---------- Reference tables ---------- */
